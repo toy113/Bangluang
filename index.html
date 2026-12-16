@@ -4098,7 +4098,7 @@ function cameCalc(){
   const r=crmOrthoRec(document.getElementById('came-hn').value); if(!r) return;
   { const m=cameMoney_(r);
     document.getElementById('came-payrow').style.display = m>0 ? '' : 'none';
-    if(!_cameManualPay){ document.getElementById('came-cash').value = m>0 ? m : ''; document.getElementById('came-transfer').value=''; }   // ยังไม่แยกเอง → เงินสดทั้งยอด
+    if(!_cameManualPay){ document.getElementById('came-cash').value=''; document.getElementById('came-transfer').value = m>0 ? m : ''; }   // ยังไม่แยกเอง → เงินสดทั้งยอด
     camePayCheck_(m); cameBuildBankChips_(); }
   const adj=document.getElementById('came-adj').checked, loose=document.getElementById('came-loose').checked;
   document.getElementById('came-looserow').style.display=loose?'':'none';
