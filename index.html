@@ -4392,7 +4392,7 @@ function crmViewOrthoApts(){
         <td style="white-space:nowrap;font-weight:800;color:var(--wine);">${crmEsc(a.time||'-')}</td>
         <td>${(()=>{ const oc=a.hn?crmOrthoRec(a.hn):null, code=(oc&&oc['รหัสประจำตัว'])||a.orthoCode; return code?'<b style="color:var(--wine);">'+crmEsc(code)+'</b> ':''; })()}<b>${crmEsc(a.patName||'')}</b> ${(()=>{ const oc=a.hn?crmOrthoRec(a.hn):null; return ((oc&&oc['รหัสประจำตัว'])||a.orthoCode) ? '' : '<span class="crm-muted" style="font-size:11.5px;">'+(a.hn?'HN '+crmEsc(a.hn):'ไม่มี HN')+'</span>'; })()}${orthoPayBadge(a)}
           <div class="crm-muted" style="font-size:11.5px;">${[ crmEsc(String(a.proc||'').split(',').map(x=>x.trim()).filter(x=>x && x!=='ปรับเครื่องมือ' && x!=='นัดจัดฟัน').join(', ')), crmOrthoVisitNo(a)?'<b style="color:var(--wine);">ปรับครั้งที่ '+crmOrthoVisitNo(a)+'</b>':'' ].filter(Boolean).join(' · ')}</div>
-          ${a.note?`<div style="font-size:12px;margin-top:2px;color:#7A5600;">📝 ${crmEsc(a.note)}</div>`:''}
+          ${a.note?`<div style="font-size:12px;margin-top:2px;color:#7A5600;">${_formatNoteHtml(a.note)}</div>`:''}
           ${nextLine(a)}
           <div style="margin-top:3px;">${(x[2]&&!isViewOnlyUser())?`<span class="crm-chip" role="button" title="แตะเพื่อตั้งเป็นยืนยันแล้ว (แอดมินคอนเฟิร์มเอง)" style="${SKIN[x[2]]}cursor:pointer;" onclick="crmOrthoConfirm('${crmEsc(a.id)}')">${x[0]} ✓</span>`:`<span class="crm-chip ${x[1]}">${x[0]}</span>`} ${a._hnFromCode?'<span class="crm-chip o" title="นัดในตารางนัดยังไม่มี HN จึงยังไม่ส่งไลน์ — ใส่ HN ในนัดนี้เพื่อให้ส่งไลน์ยืนยัน/เตือนได้">จับคู่จากรหัส · นัดไม่มี HN</span>':(crmHasLine(a.hn)?'<span class="crm-chip g">🟢 ผูกไลน์แล้ว</span>':'<span class="crm-chip x">ยังไม่ผูกไลน์</span>')}</div>
           <div class="crm-oc-acts">${came(a)}${nextBtn(a)}</div>
@@ -5674,7 +5674,7 @@ function renderAptList(today){
       <div><div style="font-weight:600">${ocTag_(a.hn,a.patName,a.orthoCode)}${a.patName}${orthoPayBadge({hn:a.hn})}${pskBadge(a)}${lineBadge(a)}${endoBadge(a)}</div></div>
       ${isManager ? `<div style="font-size:12px;color:var(--text-mid)">${a.phone||'—'}${contactTag(a.contactChannel)}</div>` : ''}
       <div style="font-size:12px;">${procBadge(a.proc)}</div>
-      <div class="apt-note${a.note?'':' empty'}" style="font-size:12px;color:var(--text-light);font-style:${a.note?'normal':'italic'}">${a.note?'📝 '+a.note:'—'}</div>
+      <div class="apt-note${a.note?'':' empty'}" style="font-size:12px;color:var(--text-light);font-style:${a.note?'normal':'italic'}">${a.note?_formatNoteHtml(a.note):'—'}</div>
       ${isManager ? `<div style="font-size:12px;font-weight:700;color:${docColor(a.docName)}">${a.docName}</div>` : ''}
       <div>
         ${a._ortho ? `<span class="${statusClass(a.status)}" title="นัดจากการ์ดจัดฟัน — เปิดการ์ดเพื่อแก้ไข" style="cursor:pointer;" onclick="openOrthoHistory('${String(a.hn||'').replace(/'/g,"\\'")}')">🦷 ${a.status}</span>` : `<span class="${statusClass(a.status)}" data-apt-id="${a.id}" onclick="openStatusDropdown(event,this.dataset.aptId)" style="cursor:${isManager?'pointer':'default'}">${a.status}</span>`}
@@ -5873,12 +5873,12 @@ function ensureSaveSummary(modalId, cardId){
 // ปุ่มลัดหมายเหตุ (กดเลือกแทนการพิมพ์) — แก้รายการได้ที่ NOTE_QUICK_OPTIONS
 const NOTE_QUICK_OPTIONS = ['ปวดฟัน','เสียวฟัน','เหงือกบวม','ฟันแตก/บิ่น','อุดหลุด','อุดปิดช่องว่าง','ฟันโยก','อุดแล้วเสียวฟัน','ปวดแผลถอนฟัน','ปกส','เบิกบริษัท','มาด้วยกัน'];
 const NOTE_CHIP_TARGETS = ['apt-note','treat-note'];
-function _noteTokens(v){ return String(v||'').split(/\s*,\s*/).map(x=>x.trim()).filter(Boolean); }
+function _noteTokens(v){ return String(v||'').split(/\s*,\s*/).map(x=>x.trim()).filter(Boolean); } function _parseComeWithToken(tok){ const m = String(tok||'').trim().match(/^มาด้วยกัน(?:\s*\(([^)]*)\)|\s*(?:กับ|:)\s*(.+))?$/); return m ? String(m[1]||m[2]||'').trim() : null; } function setComeWithName(inputId, name){ const el = document.getElementById(inputId); if(!el) return; const clean = String(name||'').replace(/,/g,' ').trim(); const tokens = _noteTokens(el.value); const idx = tokens.findIndex(t=>_parseComeWithToken(t)!==null); const tok = clean ? 'มาด้วยกัน ('+clean+')' : 'มาด้วยกัน'; if(idx>-1) tokens[idx]=tok; else tokens.push(tok); el.value = tokens.join(', '); el.dispatchEvent(new Event('input',{bubbles:true})); refreshNoteChips(); } function _formatNoteHtml(note){ const raw = String(note||'').trim(); if(!raw) return ''; const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); const tokens = _noteTokens(raw), others = [], cwBadges = []; tokens.forEach(t=>{ const cw = _parseComeWithToken(t); if(cw!==null) cwBadges.push('<span style="display:inline-flex;align-items:center;gap:3px;background:rgba(107,45,94,0.1);border:1px solid rgba(107,45,94,0.28);color:var(--wine-dark);border-radius:999px;padding:0 7px;font-size:10.5px;font-weight:700;vertical-align:middle;">👥 มาด้วยกัน'+(cw?': '+esc(cw):'')+'</span>'); else others.push(esc(t)); }); const textPart = others.length ? '📝 '+others.join(', ') : ''; return [textPart, ...cwBadges].filter(Boolean).join(' '); }
 function toggleNoteChip(inputId, text){
   const el = document.getElementById(inputId); if(!el) return;
   const tokens = _noteTokens(el.value);
   const i = tokens.indexOf(text);
-  if(i>-1) tokens.splice(i,1); else tokens.push(text);
+  if(text==='มาด้วยกัน'){ const ci=tokens.findIndex(t=>_parseComeWithToken(t)!==null); if(ci>-1){ tokens.splice(ci,1); const w=document.getElementById(inputId+'-with'); if(w) w.value=''; } else { const w=document.getElementById(inputId+'-with'); const clean=String(w?.value||'').replace(/,/g,' ').trim(); tokens.push(clean?'มาด้วยกัน ('+clean+')':'มาด้วยกัน'); setTimeout(()=>{ const inp=document.getElementById(inputId+'-with'); if(inp) inp.focus(); },0); } } else { if(i>-1) tokens.splice(i,1); else tokens.push(text); }
   el.value = tokens.join(', ');
   el.dispatchEvent(new Event('input',{bubbles:true}));
   refreshNoteChips();
@@ -5887,8 +5887,8 @@ function refreshNoteChips(){
   NOTE_CHIP_TARGETS.forEach(id=>{
     const el = document.getElementById(id); if(!el) return;
     const tokens = _noteTokens(el.value);
-    document.querySelectorAll('.note-chip[data-target="'+id+'"]').forEach(b=>{
-      b.classList.toggle('active', tokens.includes(b.dataset.text));
+    const cwTok = tokens.find(t=>_parseComeWithToken(t)!==null); const cwOn = cwTok!==undefined; const cwWrap = document.getElementById(id+'-with-wrap'); const cwInp = document.getElementById(id+'-with'); if(cwWrap) cwWrap.style.display = cwOn ? 'flex' : 'none'; if(cwInp && document.activeElement!==cwInp) cwInp.value = cwOn ? _parseComeWithToken(cwTok) : ''; document.querySelectorAll('.note-chip[data-target="'+id+'"]').forEach(b=>{
+      b.classList.toggle('active', b.dataset.text==='มาด้วยกัน' ? cwOn : tokens.includes(b.dataset.text));
     });
   });
 }
@@ -5909,7 +5909,7 @@ function refreshNoteChips(){
       b.addEventListener('click', ()=>toggleNoteChip(id, t));
       wrap.appendChild(b);
     });
-    el.insertAdjacentElement('afterend', wrap);
+    el.insertAdjacentElement('afterend', wrap); const cwWrap = document.createElement('div'); cwWrap.id = id+'-with-wrap'; cwWrap.style.cssText = 'display:none;align-items:center;gap:6px;margin-top:8px;'; const cwLbl = document.createElement('span'); cwLbl.textContent = '👥 มาด้วยกันกับ:'; cwLbl.style.cssText = 'font-size:12px;font-weight:700;color:var(--wine-dark);white-space:nowrap;'; const cwInp = document.createElement('input'); cwInp.type = 'text'; cwInp.className = 'form-control'; cwInp.id = id+'-with'; cwInp.placeholder = 'มาด้วยกันกับคนชื่ออะไร (เช่น คุณสมชาย)'; cwInp.style.cssText = 'padding:6px 10px;font-size:13px;'; cwInp.addEventListener('input', ()=>setComeWithName(id, cwInp.value)); cwWrap.appendChild(cwLbl); cwWrap.appendChild(cwInp); wrap.insertAdjacentElement('afterend', cwWrap);
   });
 })();
 function renderAptSaveSummary(){
@@ -5919,7 +5919,7 @@ function renderAptSaveSummary(){
   const val = id=>document.getElementById(id)?.value.trim()||'—';
   card.innerHTML = `<div style="font-weight:800;color:var(--wine-dark);margin-bottom:4px;">📝 ตรวจสอบก่อนบันทึกนัด</div>
     <div>${val('apt-date')} · ${val('apt-time')} · ${val('apt-doc')}</div>
-    <div style="margin-top:2px;">${val('apt-name')} (HN ${val('apt-hn')}) · ${val('apt-proc')} · <strong>${val('apt-status')}</strong></div>`;
+    <div style="margin-top:2px;">${val('apt-name')} (HN ${val('apt-hn')}) · ${val('apt-proc')} · <strong>${val('apt-status')}</strong></div>${document.getElementById('apt-note')?.value.trim()?`<div style="margin-top:2px;">${_formatNoteHtml(document.getElementById('apt-note').value)}</div>`:''}`;
 }
 
 // ฟอร์มบันทึกการรักษา: ถ้าเข้ากฎ X-Ray ให้ล็อกหมอเป็นหมอทอยและส่วนแบ่ง 0 ทันที พร้อมข้อความอธิบาย
@@ -10216,7 +10216,7 @@ function buildDayColumn(date, DAY_NAMES_TH, DAY_BG_PASTEL, DAY_FG_PASTEL){
   function aptCardCompact(a){
     const procX = String(a.proc||'').split(',').map(x=>x.trim()).filter(x=>x && x!=='ปรับเครื่องมือ' && x!=='นัดจัดฟัน' && x!=='จัดฟัน').join(', ');
     const procHtml = procX ? `<span style="background:#fff;border:1px solid #C9DAF7;color:#1E4FA0;border-radius:8px;padding:0 6px;font-size:10.5px;font-weight:700;">${_escHtml(procX)}</span>` : '';
-    const noteHtml = a.note ? `<span style="font-size:10.5px;color:#7A5600;">📝 ${_escHtml(a.note)}</span>` : '';
+    const noteHtml = a.note ? `<span style="font-size:10.5px;color:#7A5600;">${_formatNoteHtml(a.note)}</span>` : '';
     if(a._ortho){
       const hnE = String(a.hn||'').replace(/'/g,"\\'");
       const oc = orthoCodeOf_(a.hn,a.patName);
@@ -10261,7 +10261,7 @@ function buildDayColumn(date, DAY_NAMES_TH, DAY_BG_PASTEL, DAY_FG_PASTEL){
           <span style="background:#fff;border:1px solid #C9DAF7;color:#1E4FA0;border-radius:10px;padding:0 8px;font-weight:700;">${_escHtml(a.proc||'นัดจัดฟัน')}</span>
           ${aptConfirmChip_(a)}${(()=>{ const st=aptConfirmState_(a); return (st==='noline'||st==='blocked'||st==='wait'||st==='reminded') && isManager && !isViewOnlyUser() ? `<button onclick="event.stopPropagation();crmOrthoConfirm('${String(a.id).replace(/'/g,'')}');setTimeout(renderScheduleDay,600);" title="คนไข้ยืนยันทางโทร/แชท" style="background:#fff;border:1px solid #9DBCEB;border-radius:8px;padding:0 7px;font-size:10.5px;font-weight:700;color:#1E4FA0;cursor:pointer;">☎️ ยืนยันแทน</button>` : ''; })()}
         </div>
-        ${a.note?`<div style="margin-top:4px;font-size:11.5px;color:#7A5600;">📝 ${_escHtml(a.note)}</div>`:''}
+        ${a.note?`<div style="margin-top:4px;font-size:11.5px;color:#7A5600;">${_formatNoteHtml(a.note)}</div>`:''}
       </div>`;
     }
     const sc = STATUS_COLOR[a.status]||'#999';
@@ -10288,7 +10288,7 @@ function buildDayColumn(date, DAY_NAMES_TH, DAY_BG_PASTEL, DAY_FG_PASTEL){
         ${_cc}
         ${a.proc?procBadge(a.proc):''}
         ${_ch}
-        ${a.note?`<span style="font-size:10px;color:var(--text-mid);">📝 ${a.note}</span>`:''}
+        ${a.note?`<span style="font-size:10px;color:var(--text-mid);">${_formatNoteHtml(a.note)}</span>`:''}
       </div>`:''; })()}
     </div>`;
   }
