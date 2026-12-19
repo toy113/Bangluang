@@ -3071,7 +3071,7 @@ const NEWDOC_COLORS = ['#8E44AD','#117A65','#B9770E','#2E86C1','#CB4335','#56657
 const NEWDOC_ID_RE = /^[a-z][a-z0-9_]{1,19}$/;
 function ensureDoctor_(rec){
   if(!rec || !rec.id) return null;
-  const id = String(rec.id);
+  const id = String(rec.id).trim();
   let d = doctors.find(x=>String(x.id)===id);
   if(d) return d;
   if(id==='manager' || !NEWDOC_ID_RE.test(id)) return null;   // แถวแปลกๆ ในชีต (เช่น id มีอักขระประหลาด) ไม่สร้างเป็นหมอ
@@ -3092,13 +3092,13 @@ async function loadLoginRoster_(){
     Array.from(dd.options).forEach(op=>{ if(op.value && !ids[op.value]) op.remove(); });
     const have = {}; Array.from(dd.options).forEach(op=>{ have[op.value] = true; });
     o.roster.forEach(x=>{
-      if(!x || !x.id || have[String(x.id)]) return;
+      if(!x || !x.id) return; if(have[String(x.id)]){ const _ex=Array.from(dd.options).find(o=>o.value===String(x.id)); const _ed=ensureDoctor_(x); if(_ex&&_ed) _ex.textContent=_ed.name; return; }
       const d = ensureDoctor_(x); if(!d) return;
       const op = document.createElement('option'); op.value = d.id; op.textContent = d.name; dd.appendChild(op);
     });
   }catch(e){ console.warn('roster', e); }
 }
-if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', loadLoginRoster_); else setTimeout(loadLoginRoster_, 0);
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', loadLoginRoster_); else setTimeout(loadLoginRoster_, 0); function refreshDoctorSelectors_(){ try{ const dd=document.getElementById('doctorDropdown'); if(dd){ const have={}; Array.from(dd.options).forEach(op=>{ have[op.value]=op; }); doctors.forEach(d=>{ if(have[d.id]){ have[d.id].textContent=d.name; } else { const op=document.createElement('option'); op.value=d.id; op.textContent=d.name; dd.appendChild(op); } }); } const list=(typeof isManager!=='undefined'&&!isManager&&typeof currentUser!=='undefined'&&currentUser)?doctors.filter(d=>d.id===currentUser.id):doctors; ['apt-doc','treat-doc','lab-doc'].forEach(id=>{ const el=document.getElementById(id); if(!el) return; const prev=el.value; el.innerHTML=list.map(d=>'<option value="'+String(d.name).replace(/"/g,'&quot;')+'">'+String(d.name).replace(/</g,'&lt;')+'</option>').join(''); if(prev&&Array.from(el.options).some(o=>o.value===prev)) el.value=prev; }); [['statsDocFilter','ทุกหมอ',false],['income-doc-filter','ทุกหมอ',true],['labDocFilter','ทุกหมอ',false],['scheduleDocFilter','— หมอทั้งหมด —',false]].forEach(([id,lbl,emo])=>{ const el=document.getElementById(id); if(!el) return; const prev=el.value; el.innerHTML='<option value="">'+lbl+'</option>'+doctors.map(d=>'<option value="'+String(d.name).replace(/"/g,'&quot;')+'">'+(emo?((d.emoji||'🦷')+' '):'')+String(d.name).replace(/</g,'&lt;')+'</option>').join(''); if(prev&&Array.from(el.options).some(o=>o.value===prev)) el.value=prev; }); }catch(e){ console.warn('refreshDoctorSelectors_',e); } }
 // ---- local cache แบบกะทัดรัด: ชื่อคอลัมน์เก็บครั้งเดียว (เล็กลง ~40%) + hash ของข้อมูลฝั่งเซิร์ฟเวอร์ ----
 var _gaH = {};       // hash ต่อตารางของข้อมูลที่อยู่ในเครื่อง (ใช้ถามเซิร์ฟเวอร์ว่า "มีอะไรเปลี่ยนไหม")
 var _gaLastFull = Date.now(); // เวลาที่ดึงข้อมูลเต็มครั้งล่าสุด (ดึงเต็มทุก 5 นาทีกันข้อมูลในเครื่องเพี้ยน; ตอนเปิดแอปเชื่อ cache ที่มี hash)
@@ -9670,7 +9670,7 @@ async function syncAllInner_(opts){
           if(s.fullName) x.fullName = s.fullName;
           if(s.licenseNo) x.licenseNo = s.licenseNo;
         });
-      }); saveDoctorSettingsLocal();
+      }); saveDoctorSettingsLocal(); refreshDoctorSelectors_();
     }
     // cache-first: เก็บข้อมูลล่าสุดลง localStorage เพื่อให้เปิดครั้งหน้าขึ้นทันที (เฉพาะตารางที่เปลี่ยน)
     if(!_sameAsBefore) saveLocal(_changedLocal);
@@ -9702,7 +9702,7 @@ async function syncAllInner_(opts){
         const isTyping = searchEl && document.activeElement === searchEl;
         if(!isTyping) renderPatients();
       }
-      else if(p==='recall') renderRecall();
+      else if(p==='settings'){ const _sb=document.getElementById('page-settings'); if(!(_sb&&_sb.contains(document.activeElement)&&/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) buildSettingsPage(); } else if(p==='recall') renderRecall();
       else if(p==='crm'){
         // ไม่ re-render ระหว่างกรอกฟอร์มตั้งค่า / พิมพ์ / เปิดหน้าต่าง CRM อยู่ (กันข้อมูลที่ยังไม่บันทึกหาย)
         const body = document.getElementById('crmBody'), modal = document.getElementById('crmModal');
@@ -14325,8 +14325,8 @@ function setMobileNav(page){
       const editableFields = ['name','pin','emoji','specialty','gender','share','color','fullName','licenseNo'];
       savedDoctors.forEach(record=>{
         if(!record || !record.id) return;
-        const doctor = doctors.find(d=>d.id===record.id);
-        const original = DOCTORS_DATA.find(d=>d.id===record.id);
+        ensureDoctor_(record); const doctor = doctors.find(d=>d.id===String(record.id).trim());
+        const original = DOCTORS_DATA.find(d=>d.id===String(record.id).trim());
         editableFields.forEach(field=>{
           if(!Object.prototype.hasOwnProperty.call(record, field)) return;
           if(doctor) doctor[field] = record[field];
@@ -14340,8 +14340,8 @@ function setMobileNav(page){
     if(!Array.isArray(legacy)) return;
     legacy.forEach(record=>{
       if(!record || !record.id) return;
-      const doctor = doctors.find(d=>d.id===record.id);
-      const original = DOCTORS_DATA.find(d=>d.id===record.id);
+      ensureDoctor_(record); const doctor = doctors.find(d=>d.id===String(record.id).trim());
+      const original = DOCTORS_DATA.find(d=>d.id===String(record.id).trim());
       if(record.share && +record.share>0){ if(doctor) doctor.share=+record.share; if(original) original.share=+record.share; }
     });
   } catch(e){ console.warn('restoreDoctorSettings error:', e); }
@@ -14446,7 +14446,7 @@ function setMobileNav(page){
 // ใช้กฎ X-Ray กับรายการที่แคชไว้ในเครื่อง (ข้อมูลจาก Sheet จะถูกปรับตอน sync)
 try { treatments.forEach(applyXrayRule); } catch(e){ console.warn('applyXrayRule init error:', e); }
 try{ localStorage.removeItem('bl_doctors_pins'); const _ds=JSON.parse(localStorage.getItem('bl_doctor_settings')||'null'); if(Array.isArray(_ds)){ _ds.forEach(d=>{ delete d.pin; }); localStorage.setItem('bl_doctor_settings', JSON.stringify(_ds)); } }catch(e){}   // ล้าง PIN ที่ค้างในเครื่องจากเวอร์ชันเก่า
-buildDoctorGrid();
+buildDoctorGrid(); try{ refreshDoctorSelectors_(); }catch(e){}
 // Ensure correct initial state
 // Auto-restore session on page load/refresh
 (function restoreSession(){
