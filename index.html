@@ -9343,7 +9343,7 @@ function saveDocSettings(docId){
   doc.specialty=document.getElementById('set-spec-'+docId)?.value||'';
   doc.fullName=document.getElementById('set-fullname-'+docId)?.value||'';
   doc.licenseNo=document.getElementById('set-license-'+docId)?.value||'';
-  doc.share=parseInt(document.getElementById('set-share-'+docId)?.value)||50;
+  const _shRaw=String(document.getElementById('set-share-'+docId)?.value??'').trim(); const _shNum=parseInt(_shRaw,10); doc.share=(_shRaw!==''&&!isNaN(_shNum))?Math.min(100,Math.max(0,_shNum)):50;
   if(isManager){
     const pinEl=document.getElementById('set-pin-'+docId);
     if(pinEl && pinEl.value.length===4){
@@ -9366,8 +9366,7 @@ function saveDocSettings(docId){
   // while Google Sheet is unavailable or still syncing.
   saveDoctorSettingsLocal();
   saveLocal();
-  syncToSheet('settings', doc);
-  showToast('บันทึกการตั้งค่าสำเร็จ');
+  pendingSync.settings.set(String(doc.id), Object.assign({}, doc)); syncToSheet('settings', doc).then(()=>{ pendingSync.settings.delete(String(doc.id)); showToast('บันทึกการตั้งค่าสำเร็จ'); }).catch(()=>{ showToast('⚠ บันทึกในเครื่องแล้ว แต่ส่งขึ้นระบบไม่สำเร็จ — ลองกดบันทึกใหม่','error'); });
   buildSettingsPage();
 }
 
@@ -9378,7 +9377,7 @@ function saveDocSettings(docId){
 // (กัน CORS บล็อก) ซึ่งทำให้ fetch resolve เป็น "สำเร็จ" เสมอแม้ request จะไปไม่ถึง/พังฝั่ง server จริงๆ
 // syncAll() ที่ทำงานทุก 4 วิ (full-replace จาก Sheet) เลยเสี่ยงทับรายการที่เพิ่งบันทึกทิ้งไปเงียบๆ
 // ก่อนที่ผู้ใช้จะทันสังเกต — pendingSync กันไว้จนกว่าจะเห็นรายการนั้นขึ้น Sheet จริงจาก syncAll ครั้งถัดไป
-const pendingSync = { treatments: new Map(), appointments: new Map(), labs: new Map() };
+const pendingSync = { treatments: new Map(), appointments: new Map(), labs: new Map(), settings: new Map() };
 function markPendingSync(type, record){
   if(pendingSync[type]) pendingSync[type].set(record.id, record);
 }
@@ -9664,14 +9663,14 @@ async function syncAllInner_(opts){
         const orig = DOCTORS_DATA.find(x=>String(x.id)===String(s.id));
         [doc, orig].forEach(x=>{
           if(!x) return;
-          if(s.share!==undefined && s.share!=='') x.share = +s.share || x.share;
+          if(pendingSync.settings && pendingSync.settings.has(String(s.id))) return; if(s.share!==undefined && s.share!=='' && !isNaN(+s.share)) x.share = +s.share;
           if(s.specialty) x.specialty = s.specialty;
           if(s.gender) x.gender = s.gender;
           if(s.name) x.name = docAlias(s.name);
           if(s.fullName) x.fullName = s.fullName;
           if(s.licenseNo) x.licenseNo = s.licenseNo;
         });
-      });
+      }); saveDoctorSettingsLocal();
     }
     // cache-first: เก็บข้อมูลล่าสุดลง localStorage เพื่อให้เปิดครั้งหน้าขึ้นทันที (เฉพาะตารางที่เปลี่ยน)
     if(!_sameAsBefore) saveLocal(_changedLocal);
