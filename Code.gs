@@ -449,7 +449,7 @@ function authKnownIds_() {
   var ids = {}; Object.keys(AUTH_LEGACY_DEFAULT).forEach(function (k) { ids[k] = true; });
   try {
     var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('settings');
-    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) ids[String(r[0])] = true; });
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { var rid = String(r[0] || '').trim(); if (rid) ids[rid] = true; });
   } catch (e) {}
   return ids;
 }
@@ -459,7 +459,7 @@ function authLegacyPin_(id) {
     if (sh && sh.getLastRow() > 1) {
       var lc = Math.max(sh.getLastColumn(), 6), hdr = sh.getRange(1, 1, 1, lc).getValues()[0], pc = hdr.indexOf('pin'); if (pc < 0) pc = 5;
       var rows = sh.getRange(2, 1, sh.getLastRow() - 1, lc).getValues();
-      for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === String(id) && String(rows[i][pc] || '').length >= 4) return String(rows[i][pc]);
+      for (var i = 0; i < rows.length; i++) if (String(rows[i][0] || '').trim() === String(id || '').trim() && String(rows[i][pc] || '').trim().length >= 4) return String(rows[i][pc]).trim();
     }
   } catch (e) {}
   return AUTH_LEGACY_DEFAULT[id] || '';
@@ -504,7 +504,7 @@ function authAlert_(text) {
 function authUnlock(id) { var c = CacheService.getScriptCache(); ['authlock24_', 'authfd_', 'authf_'].forEach(function (p) { c.remove(p + id); }); Logger.log('ปลดล็อก ' + id + ' แล้ว'); }
 // ตรวจ PIN: คืน 'ok' | 'legacy' (ถูกแต่เป็น PIN เดิม ต้องเปลี่ยน) | 'bad' | 'locked'
 function authCheck_(id, pin) {
-  id = String(id || ''); pin = String(pin || '');
+  id = String(id || '').trim(); pin = String(pin || '').trim();
   if (!id || !authKnownIds_()[id]) return 'bad';
   if (authLocked_(id)) return 'locked';
   var stored = PropertiesService.getScriptProperties().getProperty('AUTH_PIN_' + id);
@@ -536,10 +536,10 @@ function authHandle_(a, p) {
   if (a === 'authRoster') {   // รายชื่อหน้าล็อกอิน: เฉพาะ id + ชื่อ ของบัญชีที่ตั้ง PIN ใหม่แล้ว (ไม่ส่งข้อมูลอื่น)
     var have = {}; PropertiesService.getScriptProperties().getKeys().forEach(function (k) { if (k.indexOf('AUTH_PIN_') === 0) have[k.slice(9)] = true; });
     var out = [], shr = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('settings');
-    if (shr && shr.getLastRow() > 1) shr.getRange(2, 1, shr.getLastRow() - 1, 2).getValues().forEach(function (r) {
-      var id = String(r[0] || ''); if (id && id !== 'manager' && have[id]) out.push({ id: id, name: String(r[1] || id) });
+    if (shr && shr.getLastRow() > 1) { var lcr = Math.max(shr.getLastColumn(), 6), hdrr = shr.getRange(1, 1, 1, lcr).getValues()[0], pcr = hdrr.indexOf('pin'); if (pcr < 0) pcr = 5; var lgOff = PropertiesService.getScriptProperties().getProperty('AUTH_LEGACY_OFF') === '1'; shr.getRange(2, 1, shr.getLastRow() - 1, lcr).getValues().forEach(function (r) {
+      var id = String(r[0] || '').trim(); if (id && id !== 'manager' && (have[id] || (!lgOff && String(r[pcr] || '').trim().length >= 4))) out.push({ id: id, name: String(r[1] || id).trim() });
     });
-    return authJson_({ ok: true, roster: out });
+    } return authJson_({ ok: true, roster: out });
   }
   var me = authVerify_(p._t);
   if (a === 'authChangePin') {
@@ -701,7 +701,7 @@ function doPost(e) {
         if (!hdrRow[6]) sh.getRange(1,7).setValue('fullName');
         if (!hdrRow[7]) sh.getRange(1,8).setValue('licenseNo');
         var ids = gaIds_(sh);
-        var i = ids.indexOf(String(r.id));
+        var rid = String(r.id || '').trim(); r.id = rid; var i = ids.indexOf(rid);
         if (PropertiesService.getScriptProperties().getProperty('AUTH_ENFORCE') === '1' && !(AUTH_CTX && AUTH_CTX.role === 'manager')) return authJson_({ ok: false, error: 'forbidden' });
         // PIN ไม่ส่งจากหน้าเว็บแล้ว (ตั้งผ่าน authSetPin) → คงค่าเดิมในคอลัมน์ pin ไว้ (ใช้เป็น PIN เดิมครั้งแรกก่อนบังคับเปลี่ยน)
         var oldPin = i >= 1 ? String(sh.getRange(i+1, 6).getValue() || '') : '';
@@ -772,7 +772,7 @@ function doPost(e) {
       if (sh) {
         var r = data.data;
         var ids = gaIds_(sh);
-        var i = ids.indexOf(String(r.id));
+        var rid = String(r.id || '').trim(); r.id = rid; var i = ids.indexOf(rid);
         var row = [String(r.id), String(r.date||''), String(r.slots||'')];
         if (i < 1) sh.appendRow(row);
         else sh.getRange(i+1,1,1,row.length).setValues([row]);
@@ -810,7 +810,7 @@ function doPost(e) {
     try {
       var r = data.data;
       var ids = gaIds_(sh);
-      var i = ids.indexOf(String(r.id));
+      var rid = String(r.id || '').trim(); r.id = rid; var i = ids.indexOf(rid);
       var duplicateRows = [];
       ids.forEach(function(id, idx){ if(idx > i && id === String(r.id)) duplicateRows.push(idx + 1); });
       var rKeys = Object.keys(r);
