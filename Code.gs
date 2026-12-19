@@ -705,7 +705,7 @@ function doPost(e) {
         if (PropertiesService.getScriptProperties().getProperty('AUTH_ENFORCE') === '1' && !(AUTH_CTX && AUTH_CTX.role === 'manager')) return authJson_({ ok: false, error: 'forbidden' });
         // PIN ไม่ส่งจากหน้าเว็บแล้ว (ตั้งผ่าน authSetPin) → คงค่าเดิมในคอลัมน์ pin ไว้ (ใช้เป็น PIN เดิมครั้งแรกก่อนบังคับเปลี่ยน)
         var oldPin = i >= 1 ? String(sh.getRange(i+1, 6).getValue() || '') : '';
-        var row = [r.id, r.name, r.gender||'', r.specialty||'', r.share||50, oldPin, r.fullName||'', r.licenseNo||''].map(gaSafe_);
+        var row = [r.id, r.name, r.gender||'', r.specialty||'', (r.share!==undefined&&r.share!==''&&!isNaN(+r.share))?+r.share:50, oldPin, r.fullName||'', r.licenseNo||''].map(gaSafe_);
         if (i < 1) sh.appendRow(row);
         else sh.getRange(i+1,1,1,row.length).setValues([row]);
       }
